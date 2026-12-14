@@ -65,6 +65,18 @@
   td.ed{cursor:pointer;border-radius:6px}
   td.ed:hover{background:#eef2ff}
   td.ed.editando{background:#fff;cursor:default}
+  .bw{position:relative;display:inline-block}
+  .tri{position:absolute;top:-4px;right:-7px;width:0;height:0;border-top:9px solid #f59e0b;border-left:9px solid transparent}
+  #tip{position:fixed;z-index:20;max-width:320px;background:#111827;color:#fff;font-size:13px;padding:7px 10px;border-radius:8px;white-space:pre-wrap;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  #pop{position:fixed;z-index:15;width:280px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+  #pop .pt{font-size:12px;color:var(--muted);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #pop .seg{display:flex;gap:6px;margin-bottom:8px}
+  #pop .seg button{flex:1;font-weight:700}
+  #pop .seg button[data-v="Ok"].on{background:var(--okbg);color:var(--ok);border-color:#86efac}
+  #pop .seg button[data-v=""].on{background:var(--badbg);color:var(--bad);border-color:#fca5a5}
+  #pop textarea{width:100%;min-height:60px;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+  #pop .pa{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+  #pop .pa .pri{background:var(--accent);color:#fff;border-color:var(--accent)}
   .b.susp{background:var(--suspbg);color:var(--susp)}
   .ins{font:inherit;font-size:14px;padding:6px 8px;border:1px solid #a5b4fc;border-radius:7px;background:#fff;color:var(--ink);outline:none}
   .ins:focus{box-shadow:0 0 0 3px #e0e7ff}
@@ -209,7 +221,7 @@ const CONFIG = {
   ],
   // Link do Google Apps Script (Implantar → App da Web → URL terminando em /exec).
   // Necessário para adicionar e alterar licitações pelo site.
-  scriptUrl: "https://script.google.com/macros/s/AKfycbwSAbbO_7LHn1tBwsMzTlV7TXMx_ZKUO5d6McXEKnzsgs5C1BlqOt0P_T4CnPT0Q3CY/exec",
+  scriptUrl: "https://script.google.com/macros/s/AKfycbzSvJrOXYUlNBIMxXCm8J52eMh7oC7hVcdtgRrmQpw0LGdSnNg8uR9swbnRCFiBsQwE/exec",
   atualizarACadaMinutos: 5,
 };
 /* ===================================================================== */
@@ -290,19 +302,25 @@ function parseData(s){
   return null;
 }
 
+/* Colunas de status: na planilha ficam "Ok" ou vazio (—).
+   Qualquer detalhe vai como comentário = nota da célula (ou texto antigo escrito na célula). */
+const STATUS = [["portalStatus","Portal"],["prop","Prop/Hab montada"],["hab","Habilitação"],["cadProp","Cad. proposta"]];
+function comentario(r,f){ return String(r.notas?.[f] || (!isOk(r[f]) ? r[f] : "") || "").trim(); }
+
 /* Calcula situação, data e pendências de um registro */
 function derivar(r){
   r.membro = nomeMembro(r.membroIdx);
   r.cor = CORES[r.membroIdx % CORES.length];
   r.suspensa = /suspens/i.test(r.dataTxt);
   r.data = r.suspensa ? null : parseData(r.dataTxt);
-  r.checks = [["Portal",r.portalStatus],["Prop/Hab montada",r.prop],["Habilitação",r.hab],["Cad. proposta",r.cadProp]].map(([n,v])=>({n,v,ok:isOk(v)}));
+  r.notas ||= {};
+  r.checks = STATUS.map(([f,n]) => ({ f, n, v:r[f], ok:isOk(r[f]), com:comentario(r,f) }));
   r.pendente = r.checks.some(c=>!c.ok);
   return r;
 }
 
 /* Transforma linhas da planilha em registros, identificando colunas pelo cabeçalho */
-function paraRegistros(rows, membroIdx){
+function paraRegistros(rows, membroIdx, notas){
   const hi = rows.findIndex(r => r.some(c => norm(c)==="entidade"));
   if(hi<0) throw new Error("não encontrei o cabeçalho (coluna “Entidade”)");
   const idx = {}; let portais = 0;
@@ -322,7 +340,9 @@ function paraRegistros(rows, membroIdx){
   });
   idx.numero ??= 0;
   const g = (r,k) => idx[k]===undefined ? "" : String(r[idx[k]] ?? "").trim();
-  return rows.slice(hi+1).filter(r => g(r,"entidade") || g(r,"cliente")).map(r => derivar({
+  const nota = (i,k) => (notas && idx[k]!==undefined) ? String(notas[i]?.[idx[k]] ?? "").trim() : "";
+  return rows.map((r,i)=>[r,i]).slice(hi+1).filter(([r]) => g(r,"entidade") || g(r,"cliente")).map(([r,i]) => derivar({
+    notas: { portalStatus:nota(i,"portalStatus"), prop:nota(i,"prop"), hab:nota(i,"hab"), cadProp:nota(i,"cadProp") },
     membroIdx, numero:g(r,"numero"), entidade:g(r,"entidade"), cliente:g(r,"cliente"), meepp:g(r,"meepp"),
     portal:g(r,"portal"), dataTxt:g(r,"data"), portalStatus:g(r,"portalStatus"), prop:g(r,"prop"), hab:g(r,"hab"), cadProp:g(r,"cadProp"), obs:g(r,"obs"), resultado:g(r,"resultado"),
   }));
@@ -342,7 +362,7 @@ async function carregar(){
       registros = [];
       j.planilhas.forEach((p,i) => {
         if(!p.ok){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(p.erro)}`); return; }
-        try{ registros.push(...paraRegistros(p.linhas, i)); }catch(e){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(e.message)}`); }
+        try{ registros.push(...paraRegistros(p.linhas, i, p.notas)); }catch(e){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(e.message)}`); }
       });
       viaScript = true;
     }catch(e){ /* se o script falhar, tenta ler direto pelos links das planilhas */ }
@@ -407,7 +427,7 @@ function montarFiltros(){
 /* ---------- aba painel da semana (só leitura) ---------- */
 const fmtDia = new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const fmtHora = d => (d && (d.getHours() || d.getMinutes())) ? d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "—";
-const badges = r => r.checks.map(c=>`<span class="b ${c.ok?"ok":"no"}">${c.ok?"✓":"✗"} ${esc(c.n)}${!c.ok && c.v ? ": " + esc(c.v) : ""}</span>`).join("");
+const badges = r => r.checks.map(c=>`<span class="b ${c.ok?"ok":"no"}">${c.ok?"✓":"✗"} ${esc(c.n)}${c.com ? ": " + esc(c.com) : ""}</span>`).join("");
 
 function limitesSemana(){
   const hoje = inicioDoDia(new Date());
@@ -463,8 +483,8 @@ function renderPainel(){
 }
 
 /* ---------- aba histórico (tabela limpa, edição com clique) ---------- */
-const DICA_OK = "Clique para alternar entre Ok e Pendente";
-const celOk = (r,f) => `<td class="ed c" data-f="${f}" title="${DICA_OK}"><span class="b ${isOk(r[f])?"ok":"no"}">${isOk(r[f]) ? "Ok" : esc(r[f]||"—")}</span></td>`;
+const celOk = (r,f) => { const com = comentario(r,f);
+  return `<td class="ed c st" data-f="${f}"${com?` data-com="${esc(com)}"`:""}><span class="bw"><span class="b ${isOk(r[f])?"ok":"no"}">${isOk(r[f]) ? "Ok" : "—"}</span>${com?`<i class="tri"></i>`:""}</span></td>`; };
 const valDT = d => d ? `${d.getFullYear()}-${dois(d.getMonth()+1)}-${dois(d.getDate())}T${dois(d.getHours())}:${dois(d.getMinutes())}` : "";
 function textoData(r){
   if(r.suspensa) return `<span class="b susp">Suspensa</span>`;
@@ -473,13 +493,15 @@ function textoData(r){
 }
 const passouR = r => r.data && inicioDoDia(r.data) < inicioDoDia(new Date());
 
-function linhaHist(r){
+function linhaHist(r, comResultado){
   return `<tr data-id="${r._id}" class="${r.pendente && !r.suspensa && !passouR(r) ? "pend":""} ${r.suspensa?"susp":""}">
-    <td class="ed" data-f="data" title="Clique para mudar a data ou suspender" style="white-space:nowrap">${textoData(r)}</td>
     <td><span class="chip" style="--c:${r.cor}">${esc(r.membro)}</span></td>
-    <td>${esc(r.numero)}</td><td>${esc(r.entidade)}</td><td><b>${esc(r.cliente)}</b></td><td>${esc(r.portal)}</td>
+    <td style="white-space:nowrap">${esc(r.numero)}</td><td>${esc(r.entidade)}</td><td><b>${esc(r.cliente)}</b></td>
+    <td class="c">${esc(r.meepp)}</td><td>${esc(r.portal)}</td>
+    <td class="ed" data-f="data" title="Clique para mudar a data ou suspender" style="white-space:nowrap">${textoData(r)}</td>
     ${celOk(r,"portalStatus")}${celOk(r,"prop")}${celOk(r,"hab")}${celOk(r,"cadProp")}
-    <td class="ed" data-f="obs" title="Clique para editar a observação" style="min-width:220px"><div style="white-space:pre-wrap">${esc(r.obs)}</div>${r.resultado?`<div class="mut" style="margin-top:3px"><b>Resultado:</b> ${esc(r.resultado)}</div>`:""}</td>
+    <td class="ed" data-f="obs" title="Clique para editar a observação" style="min-width:200px;white-space:pre-wrap">${esc(r.obs)}</td>
+    ${comResultado ? `<td style="min-width:140px;white-space:pre-wrap">${esc(r.resultado)}</td>` : ""}
   </tr>`;
 }
 
@@ -493,7 +515,7 @@ function renderHist(){
       (mes==="" || (r.data && String(r.data.getMonth())===mes))) &&
     (!busca || norm([r.numero,r.entidade,r.cliente,r.portal,r.obs,r.resultado,r.membro].join(" ")).includes(busca))
   ).sort((a,b)=> (b.suspensa-a.suspensa) || ((!a.data)-(!b.data)) || (b.data||0)-(a.data||0));
-  $("hCount").textContent = `${lista.length} ${lista.length===1?"licitação":"licitações"} no período · clique na data, nos status ou na observação para editar`;
+  $("hCount").textContent = `${lista.length} ${lista.length===1?"licitação":"licitações"} no período · clique em uma célula para editar · o triângulo indica comentário`;
   if(!lista.length){ $("hOut").innerHTML = `<div class="empty">Nenhuma licitação nesse período.</div>`; return; }
   const grupos = new Map();
   lista.forEach(r => { const k = r.suspensa ? "susp" : r.data ? `${r.data.getFullYear()}-${r.data.getMonth()}` : "sem"; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(r); });
@@ -501,9 +523,10 @@ function renderHist(){
   for(const [k,itens] of grupos){
     const d = itens[0].data;
     const titulo = k==="susp" ? "Suspensas" : d ? `${NOMES_MES[d.getMonth()]} de ${d.getFullYear()}` : "Sem data reconhecida";
-    html += `<div class="mes"><h2>${titulo} <small>· ${itens.length}</small></h2>
-      <div class="tablewrap"><table><thead><tr><th>Data</th><th>Responsável</th><th>Nº</th><th>Entidade</th><th>Cliente</th><th>Portal</th><th>Portal (cad.)</th><th>Prop/Hab</th><th>Habilitação</th><th>Cad. proposta</th><th>Observações</th></tr></thead>
-      <tbody>${itens.map(linhaHist).join("")}</tbody></table></div></div>`;
+    html += `<div class="mes"><h2>${titulo} <small>· ${itens.length}</small></h2>`;
+    const comRes = itens.some(r => r.resultado);
+    html += `<div class="tablewrap"><table><thead><tr><th>Responsável</th><th>Nº</th><th>Entidade</th><th>Cliente</th><th>ME/EPP</th><th>Portal</th><th>Data da Sessão</th><th>Portal</th><th>Prop e Hab Montada</th><th>Habilitação</th><th>Cadastro da Proposta</th><th>Observação</th>${comRes?"<th>Resultado</th>":""}</tr></thead>
+      <tbody>${itens.map(r => linhaHist(r, comRes)).join("")}</tbody></table></div></div>`;
   }
   $("hOut").innerHTML = html;
 }
@@ -516,7 +539,7 @@ async function salvarCampos(r, envio, campos){
   const atualizarTela = () => {
     renderPainel();
     const tr = $("hOut").querySelector(`tr[data-id="${r._id}"]`);
-    if(mudouData || !tr) renderHist(); else tr.outerHTML = linhaHist(r);
+    if(mudouData || !tr) renderHist(); else tr.outerHTML = linhaHist(r, !!tr.querySelector("td:nth-child(13)"));
   };
   Object.assign(r, campos); derivar(r); atualizarTela();
   salvando++; toast("Salvando…","info");
@@ -535,7 +558,7 @@ let editAtual = null;
 function fecharEdicao(){
   if(!editAtual) return;
   const { td, r } = editAtual; editAtual = null;
-  const tr = td.closest("tr"); if(tr && tr.isConnected) tr.outerHTML = linhaHist(r);
+  const tr = td.closest("tr"); if(tr && tr.isConnected) tr.outerHTML = linhaHist(r, !!tr.querySelector("td:nth-child(13)"));
 }
 
 $("hOut").addEventListener("click", e => {
@@ -544,11 +567,7 @@ $("hOut").addEventListener("click", e => {
   const novoTd = $("hOut").querySelector(`tr[data-id="${td.closest("tr").dataset.id}"] td[data-f="${td.dataset.f}"]`);
   const r = registros[+novoTd.closest("tr").dataset.id], f = novoTd.dataset.f;
 
-  if(f==="portalStatus" || f==="prop" || f==="hab" || f==="cadProp"){          // status: um clique alterna
-    const v = isOk(r[f]) ? "" : "Ok";
-    salvarCampos(r, {[f]:v}, {[f]:v});
-    return;
-  }
+  if(STATUS.some(([k])=>k===f)){ abrirPop(novoTd, r, f); return; }
   novoTd.classList.add("editando");
   editAtual = { td:novoTd, r };
 
@@ -561,7 +580,7 @@ $("hOut").addEventListener("click", e => {
       if(!editAtual || editAtual.td !== novoTd) return;
       editAtual = null;
       if(t.value !== (r.obs||"")) salvarCampos(r, {obs:t.value}, {obs:t.value});
-      else novoTd.closest("tr").outerHTML = linhaHist(r);
+      else { const tr = novoTd.closest("tr"); tr.outerHTML = linhaHist(r, !!tr.querySelector("td:nth-child(13)")); }
     });
     return;
   }
@@ -589,6 +608,57 @@ $("hOut").addEventListener("click", e => {
     });
   }
 });
+
+/* ---------- editor de status: Ok / — + comentário ---------- */
+const pop = document.createElement("div"); pop.id = "pop"; pop.className = "hidden"; document.body.appendChild(pop);
+let popAtual = null;
+function fecharPop(){ pop.className = "hidden"; popAtual = null; }
+function abrirPop(td, r, f){
+  const nome = STATUS.find(([k])=>k===f)[1];
+  const com0 = comentario(r,f);
+  let val = isOk(r[f]) ? "Ok" : "";
+  pop.innerHTML = `<div class="pt">${esc(nome)} · ${esc(r.numero)} ${esc(r.entidade)}</div>
+    <div class="seg"><button data-v="Ok">Ok</button><button data-v="">—</button></div>
+    <textarea placeholder="Comentário (opcional)">${esc(com0)}</textarea>
+    <div class="pa"><button data-a="cancelar">Cancelar</button><button data-a="salvar" class="pri">Salvar</button></div>`;
+  const ta = pop.querySelector("textarea");
+  const marcar = () => pop.querySelectorAll("[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === val));
+  marcar();
+  const salvar = () => {
+    const com = ta.value.trim();
+    fecharPop();
+    if(val === (isOk(r[f]) ? "Ok" : "") && com === com0 && (isOk(r[f]) || !r[f])) return; // nada mudou
+    const notas = { ...r.notas, [f]: com };
+    salvarCampos(r, { [f]:val, notas:{ [f]:com } }, { [f]:val, notas });
+  };
+  pop.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+    val = b.dataset.v; marcar();
+    if(ta.value.trim() === com0) salvar();   // só trocou Ok/— : salva na hora
+  });
+  pop.querySelector('[data-a="salvar"]').onclick = salvar;
+  pop.querySelector('[data-a="cancelar"]').onclick = fecharPop;
+  ta.onkeydown = ev => { if(ev.key==="Escape") fecharPop(); if(ev.key==="Enter" && (ev.ctrlKey||ev.metaKey)) salvar(); };
+  tip.className = "hidden";
+  pop.className = "";
+  const b = td.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width/2 - w/2)) + "px";
+  pop.style.top = (b.bottom + h + 8 < innerHeight ? b.bottom + 6 : Math.max(8, b.top - h - 6)) + "px";
+  popAtual = td;
+}
+document.addEventListener("mousedown", e => { if(popAtual && !pop.contains(e.target)) fecharPop(); });
+addEventListener("scroll", () => { if(popAtual) fecharPop(); }, true);
+
+/* Balão com o comentário ao passar o mouse */
+const tip = document.createElement("div"); tip.id = "tip"; tip.className = "hidden"; document.body.appendChild(tip);
+document.addEventListener("mouseover", e => {
+  const c = e.target.closest("[data-com]");
+  if(!c || popAtual){ tip.className = "hidden"; return; }
+  tip.textContent = c.dataset.com; tip.className = "";
+  const b = c.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, b.left)) + "px";
+  tip.style.top = (b.bottom + 4) + "px";
+});
+
 // Clicar fora da data aberta fecha sem salvar
 document.addEventListener("mousedown", e => {
   if(editAtual && editAtual.td.dataset.f==="data" && !editAtual.td.contains(e.target)) fecharEdicao();

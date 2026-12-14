@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Licitações</title>
+<style>
+  :root{
+    --bg:#f3f4f6;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;
+    --accent:#1d4ed8;--ok:#166534;--okbg:#dcfce7;--bad:#b91c1c;--badbg:#fee2e2;
+    --warn:#92400e;--warnbg:#fef3c7;--susp:#4b5563;--suspbg:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:#0f172a;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:20px;margin:0;font-weight:700}
+  header .info{color:#cbd5e1;font-size:13px;margin-right:auto}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:7px 12px}
+  header button{background:#1e293b;color:#fff;border-color:#334155}
+  header button:hover{background:#334155}
+  .tabs{display:flex;gap:4px}
+  .tabs button{background:transparent;border:1px solid transparent;color:#cbd5e1}
+  .tabs button.on{background:#fff;color:#0f172a}
+  main{max-width:1440px;margin:0 auto;padding:20px 24px 60px}
+  .hidden{display:none!important}
+  .errors{background:var(--badbg);color:var(--bad);border:1px solid #fca5a5;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .v{font-size:28px;font-weight:700}
+  .kpi .l{color:var(--muted);font-size:13px}
+  .kpi.alert .v{color:var(--bad)}
+  .filters{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .filters input[type=search],.filters select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .filters input[type=search]{flex:1;min-width:200px}
+  .filters label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+  .semana{display:flex;align-items:center;gap:6px}
+  .semana b{min-width:230px;text-align:center;font-size:15px}
+  .count{color:var(--muted);font-size:13px;margin:0 0 10px 2px}
+  .day{margin-bottom:18px}
+  .day h2{font-size:15px;margin:0 0 8px;color:#334155;display:flex;gap:8px;align-items:center}
+  .tag{font-size:11px;font-weight:700;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff}
+  .tag.past{background:#9ca3af}
+  .item{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:12px 14px;margin-bottom:8px;display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:start}
+  .item.past{opacity:.65}
+  .hora{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+  .top{font-size:16px}
+  .num{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px}
+  .sub{color:#374151;font-size:14px;margin-top:3px}
+  .checks{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .b{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap;display:inline-block}
+  .b.ok{background:var(--okbg);color:var(--ok)}
+  .b.no{background:var(--badbg);color:var(--bad)}
+  .obs{margin-top:8px;font-size:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 10px;white-space:pre-wrap}
+  .chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;color:#fff;background:var(--c);white-space:nowrap}
+  .rodape{color:var(--muted);font-size:14px;margin-top:6px}
+  .rodape a{color:var(--accent);cursor:pointer}
+  .empty{text-align:center;color:var(--muted);padding:40px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .tablewrap{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#0f172a;color:#fff;white-space:nowrap}
+  tr.pend td:first-child{box-shadow:inset 4px 0 var(--bad)}
+  tr.susp{background:#f9fafb}
+  td .mut{color:var(--muted);font-size:13px}
+  td.ed{cursor:pointer;border-radius:6px}
+  td.ed:hover{background:#eef2ff}
+  td.ed.editando{background:#fff;cursor:default}
+  .b.susp{background:var(--suspbg);color:var(--susp)}
+  .ins{font:inherit;font-size:14px;padding:6px 8px;border:1px solid #a5b4fc;border-radius:7px;background:#fff;color:var(--ink);outline:none}
+  .ins:focus{box-shadow:0 0 0 3px #e0e7ff}
+  textarea.ins{width:100%;min-width:220px;resize:vertical;display:block}
+  .dted{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  td.editando[data-f=data] .dted{flex-wrap:nowrap}
+  .lk{font-size:13px;padding:5px 10px;white-space:nowrap}
+  .lk.ok{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .dica{font-size:12px;color:var(--muted);margin-top:4px;white-space:normal}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  .card form{margin-top:12px}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+  .form input,.form select,.form textarea{font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:400}
+  .form .wide{grid-column:1/-1}
+  .form textarea{min-height:60px;resize:vertical}
+  .form .req::after{content:" *";color:var(--bad)}
+  .formfoot{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .formfoot .pri{background:var(--accent);color:#fff;border-color:var(--accent);padding:9px 18px;font-weight:600}
+  .formfoot .pri:disabled{opacity:.6;cursor:wait}
+  .msg{font-size:14px;padding:6px 10px;border-radius:8px;display:inline-block}
+  .msg.ok{background:var(--okbg);color:var(--ok)}
+  .msg.err{background:var(--badbg);color:var(--bad)}
+  .mes{margin-bottom:18px}
+  .mes h2{font-size:16px;margin:0 0 8px;color:#334155}
+  .mes h2 small{color:var(--muted);font-weight:400;font-size:13px}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:10;max-width:90%}
+  #toast.ok{background:#14532d;color:#fff}
+  #toast.err{background:#7f1d1d;color:#fff}
+  #toast.info{background:#1e293b;color:#fff}
+  @media (max-width:640px){
+    main{padding:14px}
+    .item{grid-template-columns:52px 1fr}
+    .item .chip{grid-column:2;justify-self:start}
+    .semana b{min-width:0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Painel de Licitações</h1>
+  <nav class="tabs">
+    <button id="tPainel" class="on">Painel da semana</button>
+    <button id="tHist">Histórico e cadastro</button>
+  </nav>
+  <span class="info" id="info">Carregando…</span>
+  <button id="btnRefresh">↻ Atualizar</button>
+</header>
+
+<main>
+  <div id="errors"></div>
+
+  <!-- ===================== ABA PAINEL DA SEMANA ===================== -->
+  <div id="abaPainel">
+    <section class="kpis">
+      <div class="kpi"><div class="v" id="kHoje">0</div><div class="l">Sessões hoje</div></div>
+      <div class="kpi"><div class="v" id="kSemana">0</div><div class="l">Sessões na semana</div></div>
+      <div class="kpi alert"><div class="v" id="kPend">0</div><div class="l">Com pendências na semana</div></div>
+    </section>
+
+    <section class="filters">
+      <div class="semana">
+        <button id="semAnt" title="Semana anterior">◀</button>
+        <b id="semTitulo"></b>
+        <button id="semProx" title="Próxima semana">▶</button>
+        <button id="semHoje">Voltar para hoje</button>
+      </div>
+      <select id="fMembro"></select>
+      <input type="search" id="fBusca" placeholder="Buscar entidade, cliente, nº, portal…">
+      <label><input type="checkbox" id="fPend"> Só com pendências</label>
+    </section>
+
+    <div class="count" id="count"></div>
+    <div id="out"></div>
+    <div class="rodape" id="rodape"></div>
+  </div>
+
+  <!-- ===================== ABA HISTÓRICO E CADASTRO ===================== -->
+  <div id="abaHist" class="hidden">
+    <section class="card">
+      <h3 id="formToggle">Adicionar nova licitação <span id="formSeta">▸</span></h3>
+      <form id="form" autocomplete="off" class="hidden">
+        <div class="form">
+          <label><span class="req">Responsável (planilha)</span><select name="membro" id="nMembro" required></select></label>
+          <label><span class="req">Nº</span><input name="numero" required placeholder="95/2026"></label>
+          <label><span class="req">Entidade</span><input name="entidade" required placeholder="Cidreira/RS" list="lEntidades"></label>
+          <label><span class="req">Cliente</span><input name="cliente" required list="lClientes"></label>
+          <label><span class="req">Portal</span><input name="portal" required list="lPortais"></label>
+          <label><span class="req">Data da sessão</span><input type="date" name="data" required></label>
+          <label><span class="req">Hora</span><input type="time" name="hora" required value="09:00"></label>
+          <label>ME/EPP<select name="meepp"><option>SIM</option><option>NÃO</option></select></label>
+          <label>Portal (cadastro)<select name="portalStatus"><option value="">Pendente</option><option>Ok</option></select></label>
+          <label>Prop e Hab montada<select name="prop"><option value="">Pendente</option><option>Ok</option></select></label>
+          <label>Habilitação<select name="hab"><option value="">Pendente</option><option>Ok</option></select></label>
+          <label>Cadastro da proposta<select name="cadProp"><option value="">Pendente</option><option>Ok</option></select></label>
+          <label class="wide">Observações<textarea name="obs"></textarea></label>
+        </div>
+        <div class="formfoot">
+          <button type="submit" class="pri" id="btnEnviar">Salvar na planilha</button>
+          <span id="formMsg"></span>
+        </div>
+      </form>
+      <datalist id="lEntidades"></datalist><datalist id="lClientes"></datalist><datalist id="lPortais"></datalist>
+    </section>
+
+    <section class="filters">
+      <input type="search" id="hBusca" placeholder="Buscar no histórico…">
+      <select id="hAno"></select>
+      <select id="hMes">
+        <option value="">Todos os meses</option>
+        <option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option>
+        <option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option>
+        <option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option>
+        <option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option>
+      </select>
+      <select id="hMembro"></select>
+      <select id="hCliente"></select>
+    </section>
+    <div class="count" id="hCount">As alterações feitas na tabela são salvas na planilha automaticamente.</div>
+    <div id="hOut"></div>
+  </div>
+</main>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO — edite aqui antes de subir para o GitHub
+   - nome: nome do membro da equipe
+   - url:  link da planilha (compartilhada por link ou publicada como CSV)
+   A ordem dos membros deve ser a MESMA da lista PLANILHAS no Apps Script.
+   ===================================================================== */
+const CONFIG = {
+  // As 3 abas da planilha "amondi - github" (sheet= nome exato da aba).
+  // Se o scriptUrl estiver preenchido, a leitura é feita pelo script e estes links viram apenas reserva.
+  membros: [
+    { nome: "Mayza",    url: "https://docs.google.com/spreadsheets/d/1ggMkXXbufR6r1TKyS556zPM-UaztL6_YRervQZA8gxg/gviz/tq?tqx=out:csv&sheet=Mayza" },
+    { nome: "Leonardo", url: "https://docs.google.com/spreadsheets/d/1ggMkXXbufR6r1TKyS556zPM-UaztL6_YRervQZA8gxg/gviz/tq?tqx=out:csv&sheet=Leonardo" },
+    { nome: "Jessica",  url: "https://docs.google.com/spreadsheets/d/1ggMkXXbufR6r1TKyS556zPM-UaztL6_YRervQZA8gxg/gviz/tq?tqx=out:csv&sheet=Jessica" },
+  ],
+  // Link do Google Apps Script (Implantar → App da Web → URL terminando em /exec).
+  // Necessário para adicionar e alterar licitações pelo site.
+  scriptUrl: "",
+  atualizarACadaMinutos: 5,
+};
+/* ===================================================================== */
+
+const CORES = ["#2563eb", "#9333ea", "#ea580c", "#0d9488", "#db2777", "#65a30d"];
+const MESES = {janeiro:0,fevereiro:1,marco:2,abril:3,maio:4,junho:5,julho:6,agosto:7,setembro:8,outubro:9,novembro:10,dezembro:11};
+const NOMES_MES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const DEZ_MIN = 10 * 60 * 1000;
+const $ = id => document.getElementById(id);
+
+/* ---------- utilidades ---------- */
+function esc(s){return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function norm(s){return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");}
+function inicioDoDia(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
+function somaDias(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function chaveDia(d){return d? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` : "sem-data";}
+function isOk(v){return /^(ok|o\.?k\.?|sim|s|feito|pronto|enviad[oa]|x|✓|✔)$/i.test(String(v ?? "").trim());}
+function dois(n){return String(n).padStart(2,"0");}
+function fmtCurta(data, hora){const [a,m,d]=data.split("-");return `${d}/${m}/${a} ${hora||"00:00"}`;}
+function lerLocal(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
+function gravarLocal(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}}
+
+
+const membros = CONFIG.membros;
+const scriptUrl = CONFIG.scriptUrl || "";
+let registros = [];
+let semanaOffset = 0;
+let salvando = 0;
+
+/* Alterações feitas pelo site ficam guardadas por 10 min, para não "sumirem"
+   enquanto o Google ainda não atualizou o CSV da planilha. */
+let ajustes = (()=>{ try{ return JSON.parse(lerLocal("licitacoes_ajustes")||"[]"); }catch(e){ return []; } })();
+function salvarAjustes(){ gravarLocal("licitacoes_ajustes", JSON.stringify(ajustes)); }
+function chaveReg(r){ return `${r.membroIdx}|${norm(r.numero)}|${norm(r.entidade)}`; }
+function nomeMembro(i){ return membros[i]?.nome || `Membro ${i+1}`; }
+
+/* Converte link normal do Google Sheets em link CSV */
+function linkCSV(url){
+  url = (url||"").trim();
+  if(!url) return "";
+  if(/output=csv|tqx=out:csv|format=csv/.test(url)) return url;
+  if(/\/spreadsheets\/d\/e\//.test(url)){
+    const gid = (url.match(/[?&#]gid=(\d+)/)||[])[1];
+    return url.replace(/\/pub(html)?([?#].*)?$/,"/pub") + "?output=csv" + (gid ? "&single=true&gid="+gid : "");
+  }
+  const id = (url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)||[])[1];
+  if(id){
+    const gid = (url.match(/[?&#]gid=(\d+)/)||[])[1] || "0";
+    return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&gid=${gid}`;
+  }
+  return url;
+}
+
+/* Leitor de CSV (aceita aspas e quebras de linha dentro das células) */
+function parseCSV(txt){
+  const rows=[];let row=[],cell="",q=false;
+  for(let i=0;i<txt.length;i++){
+    const c=txt[i];
+    if(q){ if(c==='"'){ if(txt[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){row.push(cell);cell="";}
+    else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell="";}
+    else if(c!=='\r') cell+=c;
+  }
+  if(cell!==""||row.length){row.push(cell);rows.push(row);}
+  return rows;
+}
+
+/* Lê datas como "quinta-feira, 3 de setembro de 2026 às 09:00:00" ou "03/09/2026 09:00" */
+function parseData(s){
+  s = String(s||"").trim(); if(!s) return null;
+  let m = s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").match(/(\d{1,2})\s*de\s*([a-z]+)\s*de\s*(\d{4})(?:\D+(\d{1,2})[:h](\d{2}))?/);
+  if(m && MESES[m[2]]!==undefined) return new Date(+m[3],MESES[m[2]],+m[1],+(m[4]||0),+(m[5]||0));
+  m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\D+(\d{1,2}):(\d{2}))?/);
+  if(m){ let a=+m[3]; if(a<100) a+=2000; return new Date(a,+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)); }
+  m = s.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
+  if(m) return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));
+  return null;
+}
+
+/* Calcula situação, data e pendências de um registro */
+function derivar(r){
+  r.membro = nomeMembro(r.membroIdx);
+  r.cor = CORES[r.membroIdx % CORES.length];
+  r.suspensa = /suspens/i.test(r.dataTxt);
+  r.data = r.suspensa ? null : parseData(r.dataTxt);
+  r.checks = [["Portal",r.portalStatus],["Prop/Hab montada",r.prop],["Habilitação",r.hab],["Cad. proposta",r.cadProp]].map(([n,v])=>({n,v,ok:isOk(v)}));
+  r.pendente = r.checks.some(c=>!c.ok);
+  return r;
+}
+
+/* Transforma linhas da planilha em registros, identificando colunas pelo cabeçalho */
+function paraRegistros(rows, membroIdx){
+  const hi = rows.findIndex(r => r.some(c => norm(c)==="entidade"));
+  if(hi<0) throw new Error("não encontrei o cabeçalho (coluna “Entidade”)");
+  const idx = {}; let portais = 0;
+  rows[hi].map(norm).forEach((k,i)=>{
+    if(!k) return;
+    if(["n","no","n0","numero","nro","num"].includes(k)) idx.numero ??= i;
+    else if(k==="entidade") idx.entidade ??= i;
+    else if(k==="cliente") idx.cliente ??= i;
+    else if(k.startsWith("meepp")) idx.meepp ??= i;
+    else if(k==="portal"){ if(portais++===0) idx.portal=i; else idx.portalStatus=i; }
+    else if(k.startsWith("data")) idx.data ??= i;
+    else if(k.startsWith("prop")) idx.prop ??= i;
+    else if(k.startsWith("habilita")) idx.hab ??= i;
+    else if(k.startsWith("cadastro")) idx.cadProp ??= i;
+    else if(k.startsWith("obs")) idx.obs ??= i;
+    else if(k.startsWith("result")) idx.resultado ??= i;
+  });
+  idx.numero ??= 0;
+  const g = (r,k) => idx[k]===undefined ? "" : String(r[idx[k]] ?? "").trim();
+  return rows.slice(hi+1).filter(r => g(r,"entidade") || g(r,"cliente")).map(r => derivar({
+    membroIdx, numero:g(r,"numero"), entidade:g(r,"entidade"), cliente:g(r,"cliente"), meepp:g(r,"meepp"),
+    portal:g(r,"portal"), dataTxt:g(r,"data"), portalStatus:g(r,"portalStatus"), prop:g(r,"prop"), hab:g(r,"hab"), cadProp:g(r,"cadProp"), obs:g(r,"obs"), resultado:g(r,"resultado"),
+  }));
+}
+
+/* ---------- carregamento ---------- */
+async function carregar(){
+  $("info").textContent = "Carregando…";
+  const erros = [];
+  let viaScript = false;
+  if(scriptUrl){
+    // Leitura pelo Apps Script: traz o texto exatamente como aparece na planilha
+    try{
+      const r = await fetch(scriptUrl + "?acao=listar&_=" + Date.now());
+      const j = await r.json();
+      if(!j.ok) throw new Error(j.erro || "erro no script");
+      registros = [];
+      j.planilhas.forEach((p,i) => {
+        if(!p.ok){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(p.erro)}`); return; }
+        try{ registros.push(...paraRegistros(p.linhas, i)); }catch(e){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(e.message)}`); }
+      });
+      viaScript = true;
+    }catch(e){ /* se o script falhar, tenta ler direto pelos links das planilhas */ }
+  }
+  if(!viaScript){
+    const res = await Promise.all(membros.map(async (m,i) => {
+      if(!m.url || !m.url.trim()) return [];
+      try{
+        const url = linkCSV(m.url);
+        const r = await fetch(url + (url.includes("?")?"&":"?") + "_=" + Date.now());
+        if(!r.ok) throw new Error("HTTP " + r.status);
+        const txt = await r.text();
+        if(/^\s*<!doctype html|<html/i.test(txt)) throw new Error("a planilha não está pública (compartilhe como “qualquer pessoa com o link” ou publique na Web)");
+        return paraRegistros(parseCSV(txt), i);
+      }catch(e){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(e.message)}`); return []; }
+    }));
+    registros = res.flat();
+  }
+  aplicarAjustes();
+  $("errors").innerHTML = erros.length ? `<div class="errors">Não foi possível carregar: ${erros.join(" · ")}</div>` : "";
+  $("info").textContent = `${registros.length} licitações · atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`;
+  montarFiltros();
+  renderPainel();
+  renderHist();
+}
+
+function aplicarAjustes(){
+  const agora = Date.now();
+  ajustes = ajustes.filter(a => !a.demo && a.ate > agora);
+  salvarAjustes();
+  for(const a of ajustes){
+    const r = registros.find(x => chaveReg(x) === a.key);
+    if(a.tipo === "novo"){ if(!r) registros.push(derivar({...a.reg})); }
+    else if(r){ Object.assign(r, a.campos); derivar(r); }
+  }
+  registros.forEach((r,i) => r._id = i);
+}
+
+function opcoes(sel, rotulo, valores){
+  const atual = sel.value;
+  sel.innerHTML = `<option value="">${rotulo}</option>` + valores.map(v=>`<option>${esc(v)}</option>`).join("");
+  if(valores.includes(atual)) sel.value = atual;
+}
+function unicos(campo){return [...new Set(registros.map(r=>r[campo]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));}
+function montarFiltros(){
+  const nomes = membros.map((_,i)=>nomeMembro(i)).filter(n => registros.some(r=>r.membro===n));
+  opcoes($("fMembro"),"Toda a equipe",nomes);
+  opcoes($("hMembro"),"Toda a equipe",nomes);
+  opcoes($("hCliente"),"Todos os clientes",unicos("cliente"));
+  const anos = [...new Set(registros.filter(r=>r.data).map(r=>String(r.data.getFullYear())))].sort().reverse();
+  const anoSel = $("hAno").value, primeira = !$("hAno").options.length;
+  $("hAno").innerHTML = `<option value="">Todos os anos</option>` + anos.map(a=>`<option>${a}</option>`).join("");
+  const atual = String(new Date().getFullYear());
+  $("hAno").value = primeira ? (anos.includes(atual) ? atual : "") : (anos.includes(anoSel) ? anoSel : "");
+  const dl = (id,vals) => $(id).innerHTML = vals.map(v=>`<option value="${esc(v)}">`).join("");
+  dl("lEntidades",unicos("entidade")); dl("lClientes",unicos("cliente")); dl("lPortais",unicos("portal"));
+  const selM = $("nMembro").value;
+  $("nMembro").innerHTML = membros.map((m,i)=>`<option value="${i}">${esc(nomeMembro(i))}</option>`).join("");
+  if(selM) $("nMembro").value = selM;
+}
+
+/* ---------- aba painel da semana (só leitura) ---------- */
+const fmtDia = new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const fmtHora = d => (d && (d.getHours() || d.getMinutes())) ? d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "—";
+const badges = r => r.checks.map(c=>`<span class="b ${c.ok?"ok":"no"}">${c.ok?"✓":"✗"} ${esc(c.n)}${!c.ok && c.v ? ": " + esc(c.v) : ""}</span>`).join("");
+
+function limitesSemana(){
+  const hoje = inicioDoDia(new Date());
+  const seg = somaDias(hoje, -((hoje.getDay()+6)%7) + semanaOffset*7); // segunda-feira
+  return [seg, somaDias(seg,7)];
+}
+
+function renderPainel(){
+  const [ini, fim] = limitesSemana();
+  const dom = somaDias(fim,-1);
+  const f = d => d.toLocaleDateString("pt-BR",{day:"numeric",month:"short"});
+  $("semTitulo").textContent = (semanaOffset===0 ? "Esta semana · " : "") + `${f(ini)} a ${f(dom)}`;
+  const membro = $("fMembro").value, busca = norm($("fBusca").value), soPend = $("fPend").checked;
+  const daSemana = registros.filter(r => r.data && r.data >= ini && r.data < fim && (!membro || r.membro===membro));
+  const hoje = inicioDoDia(new Date());
+  $("kHoje").textContent = registros.filter(r => r.data && +inicioDoDia(r.data)===+hoje && (!membro || r.membro===membro)).length;
+  $("kSemana").textContent = daSemana.length;
+  $("kPend").textContent = daSemana.filter(r=>r.pendente).length;
+
+  const lista = daSemana.filter(r => (!soPend || r.pendente) &&
+    (!busca || norm([r.numero,r.entidade,r.cliente,r.portal,r.obs,r.resultado,r.membro].join(" ")).includes(busca)))
+    .sort((a,b)=>a.data-b.data);
+  $("count").textContent = `${lista.length} ${lista.length===1?"sessão":"sessões"} na semana`;
+
+  const nSusp = registros.filter(r => r.suspensa && (!membro || r.membro===membro)).length;
+  $("rodape").innerHTML = nSusp ? `${nSusp} ${nSusp===1?"licitação suspensa":"licitações suspensas"} (sem data) — <a id="verSusp">ver no histórico</a>` : "";
+  if($("verSusp")) $("verSusp").onclick = () => { $("hMes").value=""; aba("hist"); renderHist(); };
+
+  if(!lista.length){ $("out").innerHTML = `<div class="empty">Nenhuma sessão nesta semana${soPend||busca?" com esses filtros":""}.</div>`; return; }
+  const amanha = somaDias(hoje,1);
+  const grupos = new Map();
+  lista.forEach(r => { const k=chaveDia(r.data); if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(r); });
+  let html = "";
+  for(const itens of grupos.values()){
+    const dia = inicioDoDia(itens[0].data);
+    const tag = +dia===+hoje ? `<span class="tag">Hoje</span>` : +dia===+amanha ? `<span class="tag">Amanhã</span>` : dia<hoje ? `<span class="tag past">Realizada</span>` : "";
+    html += `<div class="day"><h2>${tag}${esc(fmtDia.format(dia).replace(/^./,c=>c.toUpperCase()))}</h2>`;
+    for(const r of itens){
+      html += `<div class="item ${dia<hoje?"past":""}" style="--c:${r.cor}">
+        <div class="hora">${fmtHora(r.data)}</div>
+        <div>
+          <div class="top"><span class="num">${esc(r.numero)}</span><b>${esc(r.entidade)}</b></div>
+          <div class="sub">Cliente: <b>${esc(r.cliente)}</b> · ${esc(r.portal)}${r.meepp?` · ME/EPP: ${esc(r.meepp)}`:""}</div>
+          <div class="checks">${badges(r)}</div>
+          ${r.obs?`<div class="obs">${esc(r.obs)}</div>`:""}
+        </div>
+        <span class="chip" style="--c:${r.cor}">${esc(r.membro)}</span>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  $("out").innerHTML = html;
+}
+
+/* ---------- aba histórico (tabela limpa, edição com clique) ---------- */
+const DICA_OK = "Clique para alternar entre Ok e Pendente";
+const celOk = (r,f) => `<td class="ed c" data-f="${f}" title="${DICA_OK}"><span class="b ${isOk(r[f])?"ok":"no"}">${isOk(r[f]) ? "Ok" : esc(r[f]||"—")}</span></td>`;
+const valDT = d => d ? `${d.getFullYear()}-${dois(d.getMonth()+1)}-${dois(d.getDate())}T${dois(d.getHours())}:${dois(d.getMinutes())}` : "";
+function textoData(r){
+  if(r.suspensa) return `<span class="b susp">Suspensa</span>`;
+  if(!r.data) return esc(r.dataTxt || "—");
+  return esc(r.data.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit",year:"2-digit"})) + (fmtHora(r.data)!=="—" ? " " + fmtHora(r.data) : "");
+}
+const passouR = r => r.data && inicioDoDia(r.data) < inicioDoDia(new Date());
+
+function linhaHist(r){
+  return `<tr data-id="${r._id}" class="${r.pendente && !r.suspensa && !passouR(r) ? "pend":""} ${r.suspensa?"susp":""}">
+    <td class="ed" data-f="data" title="Clique para mudar a data ou suspender" style="white-space:nowrap">${textoData(r)}</td>
+    <td><span class="chip" style="--c:${r.cor}">${esc(r.membro)}</span></td>
+    <td>${esc(r.numero)}</td><td>${esc(r.entidade)}</td><td><b>${esc(r.cliente)}</b></td><td>${esc(r.portal)}</td>
+    ${celOk(r,"portalStatus")}${celOk(r,"prop")}${celOk(r,"hab")}${celOk(r,"cadProp")}
+    <td class="ed" data-f="obs" title="Clique para editar a observação" style="min-width:220px"><div style="white-space:pre-wrap">${esc(r.obs)}</div>${r.resultado?`<div class="mut" style="margin-top:3px"><b>Resultado:</b> ${esc(r.resultado)}</div>`:""}</td>
+  </tr>`;
+}
+
+function renderHist(){
+  editAtual = null;
+  const ano=$("hAno").value, mes=$("hMes").value, membro=$("hMembro").value, cli=$("hCliente").value, busca=norm($("hBusca").value);
+  const lista = registros.filter(r =>
+    (!membro || r.membro===membro) && (!cli || r.cliente===cli) &&
+    (r.suspensa ? mes==="" :   // suspensas aparecem quando nenhum mês está selecionado
+      (ano==="" || (r.data && String(r.data.getFullYear())===ano)) &&
+      (mes==="" || (r.data && String(r.data.getMonth())===mes))) &&
+    (!busca || norm([r.numero,r.entidade,r.cliente,r.portal,r.obs,r.resultado,r.membro].join(" ")).includes(busca))
+  ).sort((a,b)=> (b.suspensa-a.suspensa) || ((!a.data)-(!b.data)) || (b.data||0)-(a.data||0));
+  $("hCount").textContent = `${lista.length} ${lista.length===1?"licitação":"licitações"} no período · clique na data, nos status ou na observação para editar`;
+  if(!lista.length){ $("hOut").innerHTML = `<div class="empty">Nenhuma licitação nesse período.</div>`; return; }
+  const grupos = new Map();
+  lista.forEach(r => { const k = r.suspensa ? "susp" : r.data ? `${r.data.getFullYear()}-${r.data.getMonth()}` : "sem"; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(r); });
+  let html = "";
+  for(const [k,itens] of grupos){
+    const d = itens[0].data;
+    const titulo = k==="susp" ? "Suspensas" : d ? `${NOMES_MES[d.getMonth()]} de ${d.getFullYear()}` : "Sem data reconhecida";
+    html += `<div class="mes"><h2>${titulo} <small>· ${itens.length}</small></h2>
+      <div class="tablewrap"><table><thead><tr><th>Data</th><th>Responsável</th><th>Nº</th><th>Entidade</th><th>Cliente</th><th>Portal</th><th>Portal (cad.)</th><th>Prop/Hab</th><th>Habilitação</th><th>Cad. proposta</th><th>Observações</th></tr></thead>
+      <tbody>${itens.map(linhaHist).join("")}</tbody></table></div></div>`;
+  }
+  $("hOut").innerHTML = html;
+}
+function autoAltura(t){ t.style.height = "auto"; t.style.height = Math.max(36, t.scrollHeight + 2) + "px"; }
+
+/* Grava uma alteração: mostra na hora e desfaz se a planilha recusar */
+async function salvarCampos(r, envio, campos){
+  const antes = {}; Object.keys(campos).forEach(k => antes[k] = r[k]);
+  const mudouData = "dataTxt" in campos;
+  const atualizarTela = () => {
+    renderPainel();
+    const tr = $("hOut").querySelector(`tr[data-id="${r._id}"]`);
+    if(mudouData || !tr) renderHist(); else tr.outerHTML = linhaHist(r);
+  };
+  Object.assign(r, campos); derivar(r); atualizarTela();
+  salvando++; toast("Salvando…","info");
+  try{
+    const j = await enviarScript({ acao:"editar", membro:r.membroIdx, numero:r.numero, entidade:r.entidade, campos:envio });
+    registrarAjuste({ tipo:"editar", key:chaveReg(r), campos });
+    toast(`Salvo na planilha de ${r.membro}.${j.aviso?" "+j.aviso:""}`, "ok");
+  }catch(err){
+    Object.assign(r, antes); derivar(r); atualizarTela();
+    toast("Não foi possível salvar: " + err.message, "err");
+  }finally{ salvando--; }
+}
+
+/* Edição aberta no momento (só uma por vez) */
+let editAtual = null;
+function fecharEdicao(){
+  if(!editAtual) return;
+  const { td, r } = editAtual; editAtual = null;
+  const tr = td.closest("tr"); if(tr && tr.isConnected) tr.outerHTML = linhaHist(r);
+}
+
+$("hOut").addEventListener("click", e => {
+  const td = e.target.closest("td.ed"); if(!td || td.classList.contains("editando")) return;
+  fecharEdicao();
+  const novoTd = $("hOut").querySelector(`tr[data-id="${td.closest("tr").dataset.id}"] td[data-f="${td.dataset.f}"]`);
+  const r = registros[+novoTd.closest("tr").dataset.id], f = novoTd.dataset.f;
+
+  if(f==="portalStatus" || f==="prop" || f==="hab" || f==="cadProp"){          // status: um clique alterna
+    const v = isOk(r[f]) ? "" : "Ok";
+    salvarCampos(r, {[f]:v}, {[f]:v});
+    return;
+  }
+  novoTd.classList.add("editando");
+  editAtual = { td:novoTd, r };
+
+  if(f==="obs"){                                               // observação: caixa de texto
+    novoTd.innerHTML = `<textarea class="ins" placeholder="Escreva a observação…">${esc(r.obs)}</textarea><div class="dica">Clique fora para salvar · Esc cancela</div>`;
+    const t = novoTd.querySelector("textarea"); autoAltura(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+    t.addEventListener("input", () => autoAltura(t));
+    t.addEventListener("keydown", ev => { if(ev.key==="Escape"){ ev.preventDefault(); fecharEdicao(); } });
+    t.addEventListener("blur", () => {
+      if(!editAtual || editAtual.td !== novoTd) return;
+      editAtual = null;
+      if(t.value !== (r.obs||"")) salvarCampos(r, {obs:t.value}, {obs:t.value});
+      else novoTd.closest("tr").outerHTML = linhaHist(r);
+    });
+    return;
+  }
+
+  if(f==="data"){                                              // data: nova data ou suspender
+    novoTd.innerHTML = `<div class="dted">
+        <input type="datetime-local" class="ins" value="${valDT(r.data)}">
+        <button class="lk ok" data-a="salvar">Salvar</button>
+        ${r.suspensa ? "" : `<button class="lk" data-a="suspender">Suspender</button>`}
+        <button class="lk" data-a="cancelar">Cancelar</button>
+      </div>${r.suspensa ? `<div class="dica">Escolha a nova data para reativar</div>` : ""}`;
+    const inp = novoTd.querySelector("input"); inp.focus();
+    const salvarData = () => {
+      if(!inp.value){ toast("Escolha a data e a hora da sessão.","err"); return; }
+      const [dt,hr] = inp.value.split("T"); editAtual = null;
+      salvarCampos(r, {data:dt, hora:hr}, {dataTxt:fmtCurta(dt,hr)});
+    };
+    inp.addEventListener("keydown", ev => { if(ev.key==="Enter") salvarData(); if(ev.key==="Escape") fecharEdicao(); });
+    novoTd.querySelectorAll("[data-a]").forEach(b => b.onclick = ev => {
+      ev.stopPropagation();
+      const a = b.dataset.a;
+      if(a==="salvar") salvarData();
+      else if(a==="suspender"){ editAtual = null; salvarCampos(r, {suspensa:true}, {dataTxt:"SUSPENSA"}); }
+      else fecharEdicao();
+    });
+  }
+});
+// Clicar fora da data aberta fecha sem salvar
+document.addEventListener("mousedown", e => {
+  if(editAtual && editAtual.td.dataset.f==="data" && !editAtual.td.contains(e.target)) fecharEdicao();
+});
+
+let toastTimer;
+function toast(txt, tipo){
+  const t = $("toast"); t.textContent = txt; t.className = tipo;
+  clearTimeout(toastTimer);
+  if(tipo !== "info" || txt !== "Salvando…") toastTimer = setTimeout(()=>t.className="hidden", tipo==="err" ? 7000 : 3000);
+}
+
+/* ---------- comunicação com o Apps Script ---------- */
+async function enviarScript(dados){
+  if(!scriptUrl) throw new Error("o link do Apps Script não foi configurado (scriptUrl no CONFIG do código)");
+  const r = await fetch(scriptUrl, { method:"POST", body: JSON.stringify(dados) }); // text/plain evita bloqueio de CORS
+  let j; try{ j = await r.json(); }catch(e){ throw new Error("resposta inválida do script (confira se a implantação está como “Qualquer pessoa”)"); }
+  if(!j.ok) throw new Error(j.erro || "erro desconhecido");
+  return j;
+}
+function registrarAjuste(a){
+  a.ate = Date.now() + DEZ_MIN;
+  ajustes.push(a); salvarAjustes();
+}
+function msg(id, txt, tipo){ $(id).innerHTML = txt ? `<span class="msg ${tipo}">${txt}</span>` : ""; }
+
+/* ---------- cadastro ---------- */
+$("formToggle").onclick = () => { const f=$("form"); f.classList.toggle("hidden"); $("formSeta").textContent = f.classList.contains("hidden")?"▸":"▾"; };
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData($("form")).entries());
+  d.membro = +d.membro; d.acao = "novo";
+  $("btnEnviar").disabled = true; msg("formMsg","Salvando…","ok");
+  try{
+    const j = await enviarScript({...d});
+    const reg = { membroIdx:d.membro, numero:d.numero, entidade:d.entidade, cliente:d.cliente, meepp:d.meepp, portal:d.portal,
+                  dataTxt:fmtCurta(d.data,d.hora), portalStatus:d.portalStatus, prop:d.prop, hab:d.hab, cadProp:d.cadProp, obs:d.obs };
+    registrarAjuste({ tipo:"novo", key:chaveReg(reg), reg });
+    aplicarAjustes(); montarFiltros(); renderPainel(); renderHist();
+    msg("formMsg", `Licitação ${esc(d.numero)} salva na planilha de ${esc(nomeMembro(d.membro))} (linha ${j.linha}).${j.aviso?" "+esc(j.aviso):""}`, "ok");
+    const m = $("nMembro").value; $("form").reset(); $("nMembro").value = m;
+  }catch(err){ msg("formMsg","Não foi possível salvar: " + esc(err.message), "err"); }
+  finally{ $("btnEnviar").disabled = false; }
+};
+
+/* ---------- eventos gerais ---------- */
+["fBusca","fMembro","fPend"].forEach(id => $(id).addEventListener("input", renderPainel));
+["hBusca","hAno","hMes","hMembro","hCliente"].forEach(id => $(id).addEventListener("input", renderHist));
+$("semAnt").onclick = () => { semanaOffset--; renderPainel(); };
+$("semProx").onclick = () => { semanaOffset++; renderPainel(); };
+$("semHoje").onclick = () => { semanaOffset=0; renderPainel(); };
+$("btnRefresh").onclick = carregar;
+function aba(qual){
+  const hist = qual==="hist";
+  $("abaHist").classList.toggle("hidden",!hist); $("abaPainel").classList.toggle("hidden",hist);
+  $("tHist").classList.toggle("on",hist); $("tPainel").classList.toggle("on",!hist);
+  try{ history.replaceState(null,"",hist?"#historico":location.pathname); }catch(e){}
+}
+$("tPainel").onclick = () => aba("painel");
+$("tHist").onclick = () => aba("hist");
+if(location.hash==="#historico") aba("hist");
+
+carregar();
+// Atualiza sozinho, mas nunca enquanto alguém está digitando ou salvando
+setInterval(() => {
+  const foco = document.activeElement;
+  const digitando = foco && (foco.closest("#hOut") || foco.closest("#form"));
+  if(!digitando && !salvando) carregar();
+}, (CONFIG.atualizarACadaMinutos||5) * 60000);
+</script>
+</body>
+</html>

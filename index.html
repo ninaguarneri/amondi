@@ -86,6 +86,30 @@
   .lk{font-size:13px;padding:5px 10px;white-space:nowrap}
   .lk.ok{background:var(--accent);color:#fff;border-color:var(--accent)}
   .dica{font-size:12px;color:var(--muted);margin-top:4px;white-space:normal}
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
+  .pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .pcard.urg{border-color:#f59e0b;box-shadow:inset 4px 0 #f59e0b}
+  .pcard .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .pcard .ph b{font-size:16px}
+  .pn{font-size:12px;font-weight:700;background:var(--badbg);color:var(--bad);border-radius:99px;padding:2px 9px}
+  .plic{font-size:13px;color:var(--muted);margin:4px 0 8px}
+  .pcard.urg .plic{color:var(--warn);font-weight:600}
+  .pcard ul{list-style:none;margin:0;padding:0}
+  .pcard li{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+  .pcard li .pt2{flex:1;min-width:0}
+  .pd{font-weight:600}
+  .po{display:block;font-size:13px;color:var(--muted);cursor:pointer;border-radius:5px}
+  .po:hover{background:#eef2ff}
+  .po.vazia{color:#c0c4cc}
+  .po input{width:100%;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #a5b4fc;border-radius:6px}
+  .desde{display:block;font-size:11px;color:#9ca3af;margin-top:1px}
+  .pres{font-size:12px;padding:4px 9px;color:var(--ok);border-color:#bbf7d0;background:var(--okbg);white-space:nowrap}
+  .pres:hover{background:#bbf7d0}
+  .padd{margin-top:8px;font-size:13px;padding:5px 10px;color:var(--accent);background:#eef2ff;border-color:#c7d2fe}
+  .pform{display:flex;gap:8px;flex-wrap:wrap;flex:2}
+  .pform input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:150px;flex:1}
+  .pform .pri{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .pend-cli{margin-top:8px;font-size:13px;background:var(--warnbg);color:var(--warn);border:1px solid #fcd34d;border-radius:8px;padding:5px 10px;cursor:pointer}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
   .card h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
   .card form{margin-top:12px}
@@ -123,6 +147,7 @@
   <nav class="tabs">
     <button id="tPainel" class="on">Painel da semana</button>
     <button id="tHist">Histórico e cadastro</button>
+    <button id="tPend">Pendências</button>
   </nav>
   <span class="info" id="info">Carregando…</span>
   <button id="btnRefresh">↻ Atualizar</button>
@@ -136,7 +161,8 @@
     <section class="kpis">
       <div class="kpi"><div class="v" id="kHoje">0</div><div class="l">Sessões hoje</div></div>
       <div class="kpi"><div class="v" id="kSemana">0</div><div class="l">Sessões na semana</div></div>
-      <div class="kpi alert"><div class="v" id="kPend">0</div><div class="l">Com pendências na semana</div></div>
+      <div class="kpi alert"><div class="v" id="kPend">0</div><div class="l">Com status pendente na semana</div></div>
+      <div class="kpi alert" id="kDocBox" style="cursor:pointer"><div class="v" id="kDoc">0</div><div class="l">Cliente com documento pendente</div></div>
     </section>
 
     <section class="filters">
@@ -200,6 +226,21 @@
     <div class="count" id="hCount">As alterações feitas na tabela são salvas na planilha automaticamente.</div>
     <div id="hOut"></div>
   </div>
+  <!-- ===================== ABA PENDÊNCIAS DE DOCUMENTOS ===================== -->
+  <div id="abaPend" class="hidden">
+    <section class="filters">
+      <input type="search" id="pBusca" placeholder="Buscar cliente ou documento…" style="flex:1;min-width:180px">
+      <form id="pForm" class="pform" autocomplete="off">
+        <input id="pCli" list="lClientesPend" placeholder="Cliente" required>
+        <input id="pDoc" list="lDocs" placeholder="Documento (ex.: CND Federal)" required>
+        <input id="pObs" placeholder="Observação (opcional)">
+        <button type="submit" class="pri">Adicionar</button>
+      </form>
+    </section>
+    <datalist id="lClientesPend"></datalist><datalist id="lDocs"></datalist>
+    <div class="count" id="pCount"></div>
+    <div id="pOut" class="pgrid"></div>
+  </div>
 </main>
 
 <div id="toast" class="hidden"></div>
@@ -221,7 +262,7 @@ const CONFIG = {
   ],
   // Link do Google Apps Script (Implantar → App da Web → URL terminando em /exec).
   // Necessário para adicionar e alterar licitações pelo site.
-  scriptUrl: "https://script.google.com/macros/s/AKfycbzSvJrOXYUlNBIMxXCm8J52eMh7oC7hVcdtgRrmQpw0LGdSnNg8uR9swbnRCFiBsQwE/exec",
+  scriptUrl: "https://script.google.com/macros/s/AKfycbxFnQu0WKZK3OukqbI0rQVSIFvekQO_COZlTrrVcrMLTOZbkIOgau2gNPGvO25W-KH8/exec",
   atualizarACadaMinutos: 5,
 };
 /* ===================================================================== */
@@ -248,6 +289,8 @@ function gravarLocal(k,v){try{v?localStorage.setItem(k,v):localStorage.removeIte
 const membros = CONFIG.membros;
 const scriptUrl = CONFIG.scriptUrl || "";
 let registros = [];
+let pendencias = [];        // [{cliente, pendencia, obs, desde}]
+let pendCarregadas = false; // só existem quando a leitura é feita pelo script
 let semanaOffset = 0;
 let salvando = 0;
 
@@ -364,6 +407,8 @@ async function carregar(){
         if(!p.ok){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(p.erro)}`); return; }
         try{ registros.push(...paraRegistros(p.linhas, i, p.notas)); }catch(e){ erros.push(`<b>${esc(nomeMembro(i))}:</b> ${esc(e.message)}`); }
       });
+      pendencias = (j.pendencias || []).filter(p => p.cliente && p.pendencia);
+      pendCarregadas = true;
       viaScript = true;
     }catch(e){ /* se o script falhar, tenta ler direto pelos links das planilhas */ }
   }
@@ -387,6 +432,7 @@ async function carregar(){
   montarFiltros();
   renderPainel();
   renderHist();
+  renderPend();
 }
 
 function aplicarAjustes(){
@@ -406,7 +452,17 @@ function opcoes(sel, rotulo, valores){
   sel.innerHTML = `<option value="">${rotulo}</option>` + valores.map(v=>`<option>${esc(v)}</option>`).join("");
   if(valores.includes(atual)) sel.value = atual;
 }
-function unicos(campo){return [...new Set(registros.map(r=>r[campo]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));}
+function unicos(campo, extras=[]){
+  const m = new Map();
+  [...registros.map(r=>r[campo]), ...extras].filter(Boolean).forEach(v => { const k = norm(v); if(k && !m.has(k)) m.set(k, v.trim()); });
+  return [...m.values()].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+}
+/* Mesmo cliente escrito de jeitos diferentes ("Reuse - OH8" = "Reuse -OH8", "D'Souza" = "D SOUZA") */
+function mesmoCliente(a,b){
+  a = norm(a); b = norm(b); if(!a || !b) return false;
+  return a===b || (Math.min(a.length,b.length) >= 5 && (a.includes(b) || b.includes(a)));
+}
+const pendDoCliente = nome => pendencias.filter(p => mesmoCliente(p.cliente, nome));
 function montarFiltros(){
   const nomes = membros.map((_,i)=>nomeMembro(i)).filter(n => registros.some(r=>r.membro===n));
   opcoes($("fMembro"),"Toda a equipe",nomes);
@@ -446,6 +502,7 @@ function renderPainel(){
   $("kHoje").textContent = registros.filter(r => r.data && +inicioDoDia(r.data)===+hoje && (!membro || r.membro===membro)).length;
   $("kSemana").textContent = daSemana.length;
   $("kPend").textContent = daSemana.filter(r=>r.pendente).length;
+  $("kDoc").textContent = daSemana.filter(r=>pendDoCliente(r.cliente).length).length;
 
   const lista = daSemana.filter(r => (!soPend || r.pendente) &&
     (!busca || norm([r.numero,r.entidade,r.cliente,r.portal,r.obs,r.resultado,r.membro].join(" ")).includes(busca)))
@@ -473,6 +530,7 @@ function renderPainel(){
           <div class="sub">Cliente: <b>${esc(r.cliente)}</b> · ${esc(r.portal)}${r.meepp?` · ME/EPP: ${esc(r.meepp)}`:""}</div>
           <div class="checks">${badges(r)}</div>
           ${r.obs?`<div class="obs">${esc(r.obs)}</div>`:""}
+          ${(() => { const pd = pendDoCliente(r.cliente); return pd.length ? `<div class="pend-cli" data-ir-pend="${esc(r.cliente)}">⚠ Documentos pendentes do cliente: ${pd.map(x=>esc(x.pendencia)+(x.obs?` (${esc(x.obs)})`:"")).join(" · ")}</div>` : ""; })()}
         </div>
         <span class="chip" style="--c:${r.cor}">${esc(r.membro)}</span>
       </div>`;
@@ -509,7 +567,7 @@ function renderHist(){
   editAtual = null;
   const ano=$("hAno").value, mes=$("hMes").value, membro=$("hMembro").value, cli=$("hCliente").value, busca=norm($("hBusca").value);
   const lista = registros.filter(r =>
-    (!membro || r.membro===membro) && (!cli || r.cliente===cli) &&
+    (!membro || r.membro===membro) && (!cli || mesmoCliente(r.cliente, cli)) &&
     (r.suspensa ? mes==="" :   // suspensas aparecem quando nenhum mês está selecionado
       (ano==="" || (r.data && String(r.data.getFullYear())===ano)) &&
       (mes==="" || (r.data && String(r.data.getMonth())===mes))) &&
@@ -704,6 +762,118 @@ $("form").onsubmit = async (e) => {
   finally{ $("btnEnviar").disabled = false; }
 };
 
+
+/* ---------- aba pendências de documentos ---------- */
+const DOCS_COMUNS = ["CND Federal","CND Estadual","CND Municipal","CND FGTS","CNDT (Trabalhista)","Certidão de falência","Certidão simplificada","Balanço patrimonial","Atestado de capacidade técnica","Contrato social"];
+const fmtCurtaData = d => d.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"}) + (fmtHora(d)!=="—" ? " " + fmtHora(d) : "");
+
+function proximasSessoes(cliente){
+  const hoje = inicioDoDia(new Date());
+  return registros.filter(r => r.data && inicioDoDia(r.data) >= hoje && mesmoCliente(r.cliente, cliente)).sort((a,b)=>a.data-b.data);
+}
+
+function renderPend(){
+  // listas de sugestão
+  $("lClientesPend").innerHTML = unicos("cliente", pendencias.map(p=>p.cliente)).map(v=>`<option value="${esc(v)}">`).join("");
+  $("lDocs").innerHTML = [...new Set([...DOCS_COMUNS, ...pendencias.map(p=>p.pendencia)])].map(v=>`<option value="${esc(v)}">`).join("");
+  if(!pendCarregadas){
+    $("pCount").textContent = "";
+    $("pOut").innerHTML = `<div class="empty" style="grid-column:1/-1">As pendências são lidas pelo Apps Script. Preencha o scriptUrl no CONFIG do código e atualize o script.</div>`;
+    return;
+  }
+  const busca = norm($("pBusca").value);
+  // agrupa por cliente (juntando escritas diferentes do mesmo nome)
+  const grupos = [];
+  pendencias.forEach(p => {
+    let g = grupos.find(x => mesmoCliente(x.cliente, p.cliente));
+    if(!g){ g = { cliente:p.cliente, itens:[] }; grupos.push(g); }
+    g.itens.push(p);
+  });
+  const hoje = inicioDoDia(new Date());
+  grupos.forEach(g => { g.sessoes = proximasSessoes(g.cliente); g.prox = g.sessoes[0]?.data || null; });
+  const lista = grupos.filter(g => !busca || norm(g.cliente + " " + g.itens.map(i=>i.pendencia+" "+i.obs).join(" ")).includes(busca))
+    .sort((a,b) => (!a.prox)-(!b.prox) || (a.prox||0)-(b.prox||0) || a.cliente.localeCompare(b.cliente,"pt-BR"));
+  const total = lista.reduce((n,g)=>n+g.itens.length,0);
+  $("pCount").textContent = `${total} ${total===1?"documento pendente":"documentos pendentes"} em ${lista.length} ${lista.length===1?"cliente":"clientes"} · clientes com sessão mais próxima aparecem primeiro`;
+  if(!lista.length){ $("pOut").innerHTML = `<div class="empty" style="grid-column:1/-1">${busca ? "Nada encontrado." : "Nenhuma pendência. 🎉"}</div>`; return; }
+  $("pOut").innerHTML = lista.map(g => {
+    const dias = g.prox ? Math.round((inicioDoDia(g.prox) - hoje) / 864e5) : null;
+    const urg = dias !== null && dias <= 7;
+    const s = g.sessoes[0];
+    const lic = s ? `${dias===0?"Sessão HOJE":dias===1?"Sessão AMANHÃ":`Sessão em ${dias} dias`} · ${esc(fmtCurtaData(s.data))} · ${esc(s.entidade)} (${esc(s.membro)})${g.sessoes.length>1?` · +${g.sessoes.length-1}`:""}` : "Sem sessão marcada";
+    return `<div class="pcard ${urg?"urg":""}">
+      <div class="ph"><b>${esc(g.cliente)}</b><span class="pn">${g.itens.length}</span></div>
+      <div class="plic">${lic}</div>
+      <ul>${g.itens.map(i => `<li data-pi="${pendencias.indexOf(i)}">
+        <div class="pt2"><span class="pd">${esc(i.pendencia)}</span>
+          <span class="po ${i.obs?"":"vazia"}" title="Clique para editar a observação">${i.obs ? esc(i.obs) : "+ observação"}</span>
+          ${i.desde?`<span class="desde">desde ${esc(i.desde.replace("/"+new Date().getFullYear(),""))}</span>`:""}</div>
+        <button class="pres" title="Remove da lista">✓ Resolvido</button></li>`).join("")}</ul>
+      <button class="padd" data-cli="${esc(g.cliente)}">+ documento</button>
+    </div>`;
+  }).join("");
+}
+
+async function enviarPend(dados){ return enviarScript(dados); }
+
+$("pBusca").addEventListener("input", renderPend);
+$("pForm").onsubmit = async e => {
+  e.preventDefault();
+  const item = { cliente:$("pCli").value.trim(), pendencia:$("pDoc").value.trim(), obs:$("pObs").value.trim(), desde:new Date().toLocaleDateString("pt-BR") };
+  if(!item.cliente || !item.pendencia) return;
+  const existente = pendencias.find(p => mesmoCliente(p.cliente,item.cliente));
+  if(existente) item.cliente = existente.cliente;   // mantém a mesma escrita do cliente
+  pendencias.push(item); renderPend(); renderPainel();
+  toast("Salvando…","info");
+  try{
+    await enviarPend({ acao:"pend_add", cliente:item.cliente, pendencia:item.pendencia, obs:item.obs });
+    toast(`Pendência adicionada para ${item.cliente}.`,"ok");
+    $("pDoc").value = ""; $("pObs").value = ""; $("pDoc").focus();
+  }catch(err){
+    pendencias.splice(pendencias.indexOf(item),1); renderPend(); renderPainel();
+    toast("Não foi possível salvar: " + err.message, "err");
+  }
+};
+
+$("pOut").addEventListener("click", async e => {
+  const add = e.target.closest(".padd");
+  if(add){ $("pCli").value = add.dataset.cli; $("pDoc").value = ""; $("pDoc").focus(); scrollTo({top:0, behavior:"smooth"}); return; }
+  const li = e.target.closest("li[data-pi]"); if(!li) return;
+  const item = pendencias[+li.dataset.pi]; if(!item) return;
+
+  if(e.target.closest(".pres")){               // resolvido: sai da lista
+    const pos = pendencias.indexOf(item);
+    pendencias.splice(pos,1); renderPend(); renderPainel();
+    toast("Salvando…","info");
+    try{
+      await enviarPend({ acao:"pend_del", cliente:item.cliente, pendencia:item.pendencia });
+      toast(`${item.pendencia} de ${item.cliente} resolvida.`,"ok");
+    }catch(err){
+      pendencias.splice(pos,0,item); renderPend(); renderPainel();
+      toast("Não foi possível salvar: " + err.message, "err");
+    }
+    return;
+  }
+
+  const po = e.target.closest(".po");
+  if(po && !po.querySelector("input")){        // editar observação
+    po.innerHTML = `<input value="${esc(item.obs)}" placeholder="Observação">`;
+    const inp = po.querySelector("input"); inp.focus();
+    let feito = false;
+    const fim = async salvar => {
+      if(feito) return; feito = true;
+      const novo = inp.value.trim();
+      if(!salvar || novo === (item.obs||"")){ renderPend(); return; }
+      const antes = item.obs; item.obs = novo; renderPend(); renderPainel();
+      toast("Salvando…","info");
+      try{ await enviarPend({ acao:"pend_obs", cliente:item.cliente, pendencia:item.pendencia, obs:novo }); toast("Observação salva.","ok"); }
+      catch(err){ item.obs = antes; renderPend(); renderPainel(); toast("Não foi possível salvar: " + err.message, "err"); }
+    };
+    inp.onkeydown = ev => { if(ev.key==="Enter") fim(true); if(ev.key==="Escape") fim(false); };
+    inp.onblur = () => fim(true);
+  }
+});
+
 /* ---------- eventos gerais ---------- */
 ["fBusca","fMembro","fPend"].forEach(id => $(id).addEventListener("input", renderPainel));
 ["hBusca","hAno","hMes","hMembro","hCliente"].forEach(id => $(id).addEventListener("input", renderHist));
@@ -712,20 +882,26 @@ $("semProx").onclick = () => { semanaOffset++; renderPainel(); };
 $("semHoje").onclick = () => { semanaOffset=0; renderPainel(); };
 $("btnRefresh").onclick = carregar;
 function aba(qual){
-  const hist = qual==="hist";
-  $("abaHist").classList.toggle("hidden",!hist); $("abaPainel").classList.toggle("hidden",hist);
-  $("tHist").classList.toggle("on",hist); $("tPainel").classList.toggle("on",!hist);
-  try{ history.replaceState(null,"",hist?"#historico":location.pathname); }catch(e){}
+  const abas = { painel:["abaPainel","tPainel",""], hist:["abaHist","tHist","#historico"], pend:["abaPend","tPend","#pendencias"] };
+  for(const [k,[div,btn]] of Object.entries(abas)){ $(div).classList.toggle("hidden", k!==qual); $(btn).classList.toggle("on", k===qual); }
+  try{ history.replaceState(null,"",abas[qual][2] || location.pathname); }catch(e){}
 }
 $("tPainel").onclick = () => aba("painel");
 $("tHist").onclick = () => aba("hist");
+$("tPend").onclick = () => aba("pend");
 if(location.hash==="#historico") aba("hist");
+if(location.hash==="#pendencias") aba("pend");
+$("kDocBox").onclick = () => aba("pend");
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-ir-pend]"); if(!el) return;
+  $("pBusca").value = el.dataset.irPend; aba("pend"); renderPend();
+});
 
 carregar();
 // Atualiza sozinho, mas nunca enquanto alguém está digitando ou salvando
 setInterval(() => {
   const foco = document.activeElement;
-  const digitando = foco && (foco.closest("#hOut") || foco.closest("#form"));
+  const digitando = foco && (foco.closest("#hOut") || foco.closest("#form") || foco.closest("#abaPend"));
   if(!digitando && !salvando) carregar();
 }, (CONFIG.atualizarACadaMinutos||5) * 60000);
 </script>
